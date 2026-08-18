@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="codex-session-mode" content="local" />
+    <meta name="description" content="A local, read-only inventory of Codex sessions and their recorded delegation trees." />
+    <title>Codex Session Inventory</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body data-demo="false" data-view="list">
+    <header class="app-header">
+      <div class="trust-strip" aria-label="Data trust and connection status">
+        <div id="connection" class="trust-state" data-state="loading">
+          <span class="status-dot" aria-hidden="true"></span>
+          <strong id="trust-mode">LOCAL · READ-ONLY</strong>
+          <span aria-hidden="true">·</span>
+          <span id="connection-label">LOADING LOCAL SNAPSHOT</span>
+        </div>
+        <div class="trust-meta">
+          <span id="schema-label">SCHEMA CHECK PENDING</span>
+          <span aria-hidden="true">·</span>
+          <time id="snapshot-time">NO SNAPSHOT</time>
+        </div>
+      </div>
+
+      <div class="product-heading">
+        <div>
+          <p class="kicker">CODEX / RECORDED SESSION EVIDENCE</p>
+          <h1>Session Inventory</h1>
+          <p class="product-promise">Find the sessions Codex recorded locally. Inspect their delegation trees. Explain raw token workload.</p>
+        </div>
+        <div class="heading-actions">
+          <a id="source-link" class="button button-quiet" href="https://github.com/ArshyaAI/codex-session-inventory" target="_blank" rel="noreferrer" hidden>View source on GitHub</a>
+          <button id="toggle-demo" class="button button-quiet" type="button" aria-pressed="false">Demo-safe mode</button>
+          <p id="heading-note">Database activity is recency, not runtime liveness.</p>
+        </div>
+      </div>
+    </header>
+
+    <main id="app-main">
+      <section class="discovery" aria-labelledby="discovery-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-index">01 / DISCOVER</p>
+            <h2 id="discovery-title">Find a recorded session</h2>
+          </div>
+          <p class="shortcut-hint"><kbd>/</kbd> focus search</p>
+        </div>
+
+        <form id="filters" class="filter-grid" autocomplete="off">
+          <label class="search-field">
+            <span>Find session</span>
+            <input id="search" type="search" placeholder="Title, full ID, cwd, model, reasoning, role…" spellcheck="false" />
+          </label>
+          <label>
+            <span>DB updated</span>
+            <select id="window">
+              <option value="day">Last 24 hours</option>
+              <option value="week">Last 7 days</option>
+              <option value="month" selected>Last 30 days</option>
+              <option value="all">All recorded time</option>
+            </select>
+          </label>
+          <label>
+            <span>Model</span>
+            <select id="model"><option value="all">All models</option></select>
+          </label>
+          <label>
+            <span>Recorded state</span>
+            <select id="recorded-state">
+              <option value="unarchived" selected>Unarchived</option>
+              <option value="archived">Archived</option>
+              <option value="all">All</option>
+            </select>
+          </label>
+          <label>
+            <span>Sort</span>
+            <select id="sort">
+              <option value="recent">Most recent match</option>
+              <option value="tokens">Largest subtree raw</option>
+              <option value="descendants">Most descendants</option>
+              <option value="title">Session title</option>
+            </select>
+          </label>
+        </form>
+
+        <details id="advanced-filters" class="advanced-filters">
+          <summary>Advanced filters <span id="advanced-count" class="count-badge">0 active</span></summary>
+          <div class="advanced-grid">
+            <label>
+              <span>Reasoning</span>
+              <select id="reasoning"><option value="all">All reasoning levels</option></select>
+            </label>
+            <label>
+              <span>Role</span>
+              <select id="role"><option value="all">All roles</option></select>
+            </label>
+            <button id="clear-filters" class="button button-quiet" type="button">Clear all filters</button>
+          </div>
+        </details>
+      </section>
+
+      <section id="evidence" class="evidence-strip" aria-label="Current evidence summary">
+        <article>
+          <span>Matching contexts</span>
+          <strong id="stat-contexts">—</strong>
+          <small id="stat-records">Waiting for a compatible snapshot</small>
+        </article>
+        <article>
+          <span>Selected tree descendants</span>
+          <strong id="stat-descendants">—</strong>
+          <small>whole recorded tree</small>
+        </article>
+        <article>
+          <span>Threads to 80% raw</span>
+          <strong id="stat-frontier">—</strong>
+          <small id="stat-frontier-note">Select a recorded context</small>
+        </article>
+        <div class="evidence-flags" aria-label="Evidence boundaries">
+          <span class="evidence-chip">LIVENESS UNKNOWN</span>
+          <span id="lineage-flag" class="evidence-chip">LINEAGE COMPLETE</span>
+        </div>
+      </section>
+
+      <div id="workspace" class="workspace" data-lens="closed">
+        <button id="lens-scrim" class="lens-scrim" type="button" aria-label="Close Lineage Lens" hidden></button>
+        <aside id="lineage-lens" class="lineage-lens" aria-labelledby="lineage-title" hidden>
+          <div class="lens-heading">
+            <div>
+              <p class="section-index">LINEAGE LENS</p>
+              <h2 id="lineage-title">Selected tree</h2>
+            </div>
+            <button id="close-lens" class="icon-button" type="button" aria-label="Close Lineage Lens">×</button>
+          </div>
+          <div id="lineage-content"></div>
+        </aside>
+
+        <div class="primary-workspace">
+          <section id="inventory-region" class="inventory" aria-labelledby="inventory-title">
+            <div class="inventory-heading">
+              <div id="results-summary" tabindex="-1">
+                <p class="section-index">02 / INVENTORY</p>
+                <h2 id="inventory-title"><span id="result-context-count">0</span> matching contexts</h2>
+                <p id="result-record-count" class="subhead">0 matching session records</p>
+              </div>
+              <div class="inventory-actions">
+                <button id="copy-markdown" class="button button-quiet" type="button" disabled>Copy Markdown</button>
+                <button id="download-csv" class="button button-quiet" type="button" disabled>Download CSV</button>
+              </div>
+            </div>
+
+            <div class="inventory-table" role="table" aria-label="Matching recorded session contexts">
+              <div class="inventory-columns" role="row">
+                <span role="columnheader">Session / match context</span>
+                <span role="columnheader">DB updated</span>
+                <span role="columnheader">Model · reasoning</span>
+                <span role="columnheader">Desc.</span>
+                <span role="columnheader">Root own raw</span>
+                <span role="columnheader">Subtree raw</span>
+                <span role="columnheader">Action</span>
+              </div>
+              <div id="session-list" class="session-list" role="rowgroup" aria-busy="true">
+                <div class="skeleton-row" aria-hidden="true"></div>
+                <div class="skeleton-row" aria-hidden="true"></div>
+                <div class="skeleton-row" aria-hidden="true"></div>
+                <div class="skeleton-row" aria-hidden="true"></div>
+                <div class="skeleton-row" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <div id="empty-state" class="empty-state" hidden>
+              <p class="state-code">NO MATCHING RECORDS</p>
+              <h3>No sessions match these filters.</h3>
+              <p>Search covers every compatible root and subagent record, including hidden full IDs.</p>
+              <div>
+                <button id="empty-clear" class="button button-primary" type="button">Clear filters</button>
+                <button id="empty-all-states" class="button button-quiet" type="button">Show all recorded states</button>
+              </div>
+            </div>
+
+            <div id="system-state" class="empty-state system-state" hidden>
+              <p id="system-state-code" class="state-code">LOCAL SNAPSHOT UNAVAILABLE</p>
+              <h3 id="system-state-title">Waiting for Codex state</h3>
+              <p id="system-state-detail">The local read-only database has not produced a complete compatible snapshot.</p>
+            </div>
+
+            <nav id="pagination" class="pagination" aria-label="Inventory pages" hidden>
+              <button id="previous-page" class="button button-quiet" type="button">Previous</button>
+              <span id="page-label">Page 1 of 1</span>
+              <button id="next-page" class="button button-quiet" type="button">Next</button>
+            </nav>
+          </section>
+
+          <section id="selected-region" class="selected-region" aria-labelledby="selected-title" tabindex="-1" hidden>
+            <button id="back-to-results" class="back-button" type="button">← Back to matching contexts</button>
+            <div class="selected-heading">
+              <div>
+                <p class="section-index">03 / SELECTED TREE</p>
+                <h2 id="selected-title">Recorded context</h2>
+                <div id="selected-breadcrumb" class="breadcrumb" aria-label="Selected recorded lineage"></div>
+                <div id="selected-badges" class="selected-badges"></div>
+              </div>
+              <div class="selected-actions">
+                <button id="open-lens" class="button button-quiet" type="button" aria-controls="lineage-lens" aria-expanded="false">Open Lineage Lens</button>
+                <button id="copy-id" class="button button-quiet" type="button">Copy session ID</button>
+                <button id="copy-resume" class="button button-primary" type="button">Copy resume command</button>
+              </div>
+            </div>
+            <div id="selected-metrics" class="selected-metrics"></div>
+            <div id="pareto-region" class="pareto-region"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <section id="copy-fallback" class="copy-fallback" aria-labelledby="copy-fallback-title" hidden>
+      <div>
+        <p class="section-index">MANUAL COPY</p>
+        <h2 id="copy-fallback-title">Copy failed — select and copy manually</h2>
+        <textarea id="copy-fallback-value" readonly rows="4"></textarea>
+        <button id="close-copy-fallback" class="button button-primary" type="button">Done</button>
+      </div>
+    </section>
+
+    <div id="live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <footer class="app-footer">
+      <p><strong>Token boundary.</strong> Raw tokens include cached input. Not credits, spend, billing, or quota.</p>
+      <p id="privacy-boundary"><strong>Privacy boundary.</strong> This loopback-only view reads session metadata, not JSONL conversation bodies. Demo-safe mode sanitizes IDs, labels, paths, and custom role names on the server.</p>
+    </footer>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,38 @@
+#!/bin/sh
+set -u
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+dashboard_dir=$(dirname -- "$script_dir")
+dashboard_url="http://127.0.0.1:4317"
+dashboard_log="${TMPDIR:-/tmp}/codex-session-inventory.log"
+
+is_ready() {
+  curl --silent --fail --max-time 1 "${dashboard_url}/api/health" >/dev/null 2>&1
+}
+
+if ! is_ready; then
+  nohup node --no-warnings "${dashboard_dir}/server.mjs" >>"${dashboard_log}" 2>&1 &
+
+  attempt=0
+  while [ "$attempt" -lt 25 ]; do
+    is_ready && break
+    attempt=$((attempt + 1))
+    sleep 0.2
+  done
+fi
+
+if ! is_ready; then
+  printf '%s\n' "Could not start Codex Session Inventory. See ${dashboard_log}" >&2
+  exit 1
+fi
+
+if command -v open >/dev/null 2>&1; then
+  open "${dashboard_url}"
+elif command -v xdg-open >/dev/null 2>&1; then
+  xdg-open "${dashboard_url}"
+else
+  printf '%s\n' "${dashboard_url}"
+  exit 0
+fi
+
+printf '%s\n' "Codex Session Inventory opened: ${dashboard_url}"

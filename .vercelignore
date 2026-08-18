@@ -1,0 +1,17 @@
+.git/
+.gstack/
+.vercel/
+design/
+dist/
+node_modules/
+output/
+test/
+x-launch/
+bin/
+server.mjs
+scripts/perf.mjs
+lib/demo-sanitize.mjs
+lib/session-store.mjs
+*.sqlite
+*.sqlite-*
+*.log
