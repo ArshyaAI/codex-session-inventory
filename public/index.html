@@ -9,7 +9,7 @@
     <title>Codex Session Inventory</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body data-demo="false" data-view="list">
+  <body data-mode="local" data-view="list">
     <header class="app-header">
       <div class="trust-strip" aria-label="Data trust and connection status">
         <div id="connection" class="trust-state" data-state="loading">
@@ -32,8 +32,16 @@
           <p class="product-promise">Find the sessions Codex recorded locally. Inspect their delegation trees. Explain raw token workload.</p>
         </div>
         <div class="heading-actions">
-          <a id="source-link" class="button button-quiet" href="https://github.com/ArshyaAI/codex-session-inventory" target="_blank" rel="noreferrer" hidden>View source on GitHub</a>
-          <button id="toggle-demo" class="button button-quiet" type="button" aria-pressed="false">Demo-safe mode</button>
+          <div id="mode-card" class="mode-card" role="status">
+            <span id="mode-label" class="mode-label">YOU ARE VIEWING</span>
+            <strong id="mode-title">Local workspace</strong>
+            <span id="mode-detail">Read-only metadata from this Mac. Nothing is uploaded.</span>
+          </div>
+          <div class="heading-button-row">
+            <a id="install-link" class="button button-primary" href="https://github.com/ArshyaAI/codex-session-inventory#run-locally" target="_blank" rel="noreferrer" hidden>Install locally</a>
+            <a id="source-link" class="button button-quiet" href="https://github.com/ArshyaAI/codex-session-inventory" target="_blank" rel="noreferrer" hidden>View source</a>
+            <button id="toggle-share-safe" class="button button-quiet" type="button" aria-pressed="false">Open share-safe view</button>
+          </div>
           <p id="heading-note">Database activity is recency, not runtime liveness.</p>
         </div>
       </div>
@@ -228,7 +236,7 @@
 
     <footer class="app-footer">
       <p><strong>Token boundary.</strong> Raw tokens include cached input. Not credits, spend, billing, or quota.</p>
-      <p id="privacy-boundary"><strong>Privacy boundary.</strong> This loopback-only view reads session metadata, not JSONL conversation bodies. Demo-safe mode sanitizes IDs, labels, paths, and custom role names on the server.</p>
+      <p id="privacy-boundary"><strong>Privacy boundary.</strong> This loopback-only view reads session metadata, not JSONL conversation bodies. Nothing is uploaded.</p>
     </footer>
 
     <script type="module" src="/app.js"></script>

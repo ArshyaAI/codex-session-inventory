@@ -9,14 +9,25 @@ import {
   rankContextUsage,
   selectDefaultRecord,
 } from './core.mjs';
+import {
+  VIEW_MODES,
+  resolveViewMode,
+  resumeActionsAvailable,
+  viewModeCopy,
+  withShareSafeMode,
+} from './mode.mjs';
 
-const STATIC_DEMO = document.querySelector('meta[name="codex-session-mode"]')?.content === 'static-demo';
+const MODE_META = document.querySelector('meta[name="codex-session-mode"]')?.content || 'local';
 const query = new URLSearchParams(window.location.search);
+const VIEW_MODE = resolveViewMode({ modeMeta: MODE_META, search: query });
+const PUBLIC_SAMPLE = VIEW_MODE === VIEW_MODES.PUBLIC_SAMPLE;
+const SHARE_SAFE = VIEW_MODE === VIEW_MODES.SHARE_SAFE;
+const MODE_COPY = viewModeCopy(VIEW_MODE);
 const PAGE_SIZE = 100;
 const DEFAULT_FILTERS = Object.freeze({
-  window: STATIC_DEMO ? 'all' : 'month',
+  window: PUBLIC_SAMPLE ? 'all' : 'month',
   model: 'all',
-  recordedState: STATIC_DEMO ? 'all' : 'unarchived',
+  recordedState: PUBLIC_SAMPLE ? 'all' : 'unarchived',
   sort: 'recent',
   reasoning: 'all',
   role: 'all',
@@ -50,15 +61,17 @@ const state = {
   renderFrame: null,
   pendingResultAnnouncement: false,
   announceTimer: null,
-  demoMode: STATIC_DEMO || query.get('demo') === '1',
-  staticDemo: STATIC_DEMO,
+  viewMode: VIEW_MODE,
+  shareSafe: SHARE_SAFE,
+  publicSample: PUBLIC_SAMPLE,
   mobileView: 'list',
   optionsInitialized: false,
 };
 
 const elements = Object.fromEntries([
   'connection', 'connection-label', 'schema-label', 'snapshot-time', 'trust-mode',
-  'toggle-demo', 'source-link', 'heading-note',
+  'mode-card', 'mode-label', 'mode-title', 'mode-detail',
+  'toggle-share-safe', 'install-link', 'source-link', 'heading-note',
   'filters', 'search', 'window', 'model', 'recorded-state', 'sort', 'reasoning', 'role',
   'advanced-filters', 'advanced-count', 'clear-filters', 'stat-contexts', 'stat-records',
   'stat-descendants', 'stat-frontier', 'stat-frontier-note', 'lineage-flag', 'workspace',
@@ -197,7 +210,7 @@ function actionsAllowed() {
 }
 
 function resumeActionsAllowed() {
-  return actionsAllowed() && !state.staticDemo;
+  return actionsAllowed() && resumeActionsAvailable(state.viewMode);
 }
 
 function refillSelect(select, values, allLabel, preferred = select.value) {
@@ -336,18 +349,18 @@ function renderConnection() {
     : status === 'unsupported-schema' ? 'error'
       : status.startsWith('reconnecting') ? 'warning' : 'loading';
   elements.connection.dataset.state = visualState;
+  elements.trust_mode.textContent = MODE_COPY.trustMode;
   elements.connection_label.textContent = state.connectionLabel || statusCopy(status);
 
-  if (state.staticDemo) {
-    elements.trust_mode.textContent = 'PUBLIC DEMO · SYNTHETIC';
-    elements.connection_label.textContent = state.snapshot ? 'STATIC DEMO READY' : 'LOADING SYNTHETIC FIXTURE';
+  if (state.publicSample) {
+    elements.connection_label.textContent = state.snapshot ? 'SAMPLE DATA READY' : 'LOADING SAMPLE DATA';
   }
 
   if (state.snapshot) {
     elements.snapshot_time.dateTime = new Date(state.snapshot.generatedAt).toISOString();
     elements.snapshot_time.textContent = `SNAPSHOT ${absoluteDate.format(state.snapshot.generatedAt)}`;
-    elements.schema_label.textContent = state.staticDemo
-      ? 'SYNTHETIC FIXTURE'
+    elements.schema_label.textContent = state.publicSample
+      ? 'MODELED FIXTURE'
       : status === 'unsupported-schema'
         ? 'LAST SNAPSHOT COMPATIBLE · CURRENT SCHEMA REJECTED'
         : 'SCHEMA COMPATIBLE';
@@ -433,10 +446,12 @@ function sessionRowMarkup(row, position) {
   const matchToggle = matches.length > 1
     ? `<button class="match-toggle" type="button" data-action="toggle-matches" data-context="${encodedId(context.id)}" aria-controls="${listId}" aria-expanded="${expanded}">${wholeNumber.format(matches.length)} matching records</button>`
     : '';
-  const actionText = state.staticDemo ? 'Local only' : 'Copy resume';
-  const actionLabel = state.staticDemo
+  const actionText = state.publicSample ? 'Local only' : state.shareSafe ? 'ID hidden' : 'Copy resume';
+  const actionLabel = state.publicSample
     ? `Resume is available after local install for ${targetThread.label}`
-    : `Copy resume command for ${targetThread.label}`;
+    : state.shareSafe
+      ? `Resume is disabled because ${targetThread.label} has a sanitized session ID`
+      : `Copy resume command for ${targetThread.label}`;
 
   return `
     <div class="session-row-wrap${selectedContext ? ' is-selected' : ''}" role="rowgroup">
@@ -623,8 +638,8 @@ function renderSelected() {
     <article><span>Descendants</span><strong>${wholeNumber.format(aggregate.descendants)}</strong><small>${wholeNumber.format(aggregate.records)} total threads</small></article>
     <article><span>Threads to 80%</span><strong>${wholeNumber.format(ranking.cutoffCount)}</strong><small>${ranking.zeroTotal ? 'no frontier' : `of ${wholeNumber.format(ranking.ranked.length)}`}</small></article>`;
   elements.open_lens.setAttribute('aria-expanded', String(state.lensOpen));
-  elements.copy_id.disabled = !actionsAllowed();
-  elements.copy_resume.disabled = !actionsAllowed();
+  elements.copy_id.disabled = !resumeActionsAllowed();
+  elements.copy_resume.disabled = !resumeActionsAllowed();
   renderPareto(context, ranking);
   renderLineage();
   document.body.dataset.view = state.mobileView;
@@ -828,7 +843,7 @@ function clearFilters() {
 
 function dataUrl(pathname) {
   const url = new URL(pathname, window.location.origin);
-  if (state.demoMode) url.searchParams.set('demo', '1');
+  if (state.shareSafe) url.searchParams.set('share', '1');
   return `${url.pathname}${url.search}`;
 }
 
@@ -858,34 +873,42 @@ function connectEvents() {
 }
 
 async function initialize() {
-  document.body.dataset.demo = String(state.demoMode);
-  elements.toggle_demo.setAttribute('aria-pressed', String(state.demoMode));
-  elements.toggle_demo.textContent = state.staticDemo
-    ? 'Synthetic demo data'
-    : state.demoMode ? 'Exit demo-safe mode' : 'Demo-safe mode';
-  elements.toggle_demo.disabled = state.staticDemo;
-  elements.source_link.hidden = !state.staticDemo;
-  if (state.staticDemo) {
-    elements.heading_note.textContent = 'Synthetic records model a real 1,080-descendant tree. Install locally to inspect your own Codex state.';
+  document.body.dataset.mode = state.viewMode;
+  elements.mode_label.textContent = MODE_COPY.modeLabel;
+  elements.mode_title.textContent = MODE_COPY.modeTitle;
+  elements.mode_detail.textContent = MODE_COPY.modeDetail;
+  elements.heading_note.textContent = MODE_COPY.headingNote;
+  elements.privacy_boundary.innerHTML = `<strong>Privacy boundary.</strong> ${MODE_COPY.privacyDetail}`;
+  elements.toggle_share_safe.hidden = state.publicSample;
+  elements.toggle_share_safe.setAttribute('aria-pressed', String(state.shareSafe));
+  elements.toggle_share_safe.textContent = MODE_COPY.toggleLabel || '';
+  elements.install_link.hidden = !state.publicSample;
+  elements.source_link.hidden = !state.publicSample;
+  if (!state.publicSample && query.get('demo') === '1') {
+    window.history.replaceState(null, '', withShareSafeMode(window.location.href, true));
+  }
+  if (state.publicSample) {
     elements.copy_id.textContent = 'Session ID · local install';
     elements.copy_resume.textContent = 'Resume · local install';
-    elements.privacy_boundary.innerHTML = '<strong>Privacy boundary.</strong> This public demo contains synthetic metadata only. The local app reads Codex metadata without opening JSONL conversation bodies.';
+  } else if (state.shareSafe) {
+    elements.copy_id.textContent = 'Session ID · hidden';
+    elements.copy_resume.textContent = 'Resume · hidden';
   }
   elements.window.value = initialPreferences.window;
   elements.recorded_state.value = initialPreferences.recordedState;
   elements.sort.value = initialPreferences.sort;
   renderConnection();
   try {
-    const response = await fetch(state.staticDemo ? '/demo-snapshot.json' : dataUrl('/api/snapshot'));
+    const response = await fetch(state.publicSample ? '/sample-snapshot.json' : dataUrl('/api/snapshot'));
     if (!response.ok) throw new Error(`Snapshot request failed with ${response.status}`);
     applySnapshot(await response.json(), { initial: true });
   } catch (error) {
     console.error(error);
     state.connectionState = 'reconnecting-unavailable';
-    state.connectionLabel = 'LOCAL SNAPSHOT UNAVAILABLE';
+    state.connectionLabel = state.publicSample ? 'SAMPLE DATA UNAVAILABLE' : 'LOCAL SNAPSHOT UNAVAILABLE';
     renderAll();
   }
-  if (!state.staticDemo) connectEvents();
+  if (!state.publicSample) connectEvents();
 }
 
 elements.filters.addEventListener('submit', (event) => event.preventDefault());
@@ -968,12 +991,9 @@ elements.close_copy_fallback.addEventListener('click', () => {
   elements.copy_fallback.hidden = true;
   elements.copy_resume.focus();
 });
-elements.toggle_demo.addEventListener('click', () => {
-  if (state.staticDemo) return;
-  const url = new URL(window.location.href);
-  if (state.demoMode) url.searchParams.delete('demo');
-  else url.searchParams.set('demo', '1');
-  window.location.assign(`${url.pathname}${url.search}`);
+elements.toggle_share_safe.addEventListener('click', () => {
+  if (state.publicSample) return;
+  window.location.assign(withShareSafeMode(window.location.href, !state.shareSafe));
 });
 
 document.addEventListener('keydown', (event) => {

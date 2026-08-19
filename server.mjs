@@ -26,7 +26,11 @@ const MIME = {
   '.woff2': 'font/woff2',
 };
 
-const SAFE_STATIC_FILES = new Set(['index.html', 'styles.css', 'app.js', 'core.mjs']);
+const SAFE_STATIC_FILES = new Set(['index.html', 'styles.css', 'app.js', 'core.mjs', 'mode.mjs']);
+
+function shareSafeRequested(url) {
+  return url.searchParams.get('share') === '1' || url.searchParams.get('demo') === '1';
+}
 
 export function requestedPort(argv) {
   const index = argv.indexOf('--port');
@@ -109,9 +113,9 @@ export function createSessionServer({
 } = {}) {
   let store = null;
   let currentSnapshot = null;
-  let demoSnapshot = null;
+  let shareSafeSnapshot = null;
   let normalWire = '';
-  let demoWire = '';
+  let shareSafeWire = '';
   let revision = 0;
   let streamState = 'loading';
   let lastSuccessfulAt = null;
@@ -138,7 +142,7 @@ export function createSessionServer({
 
   function writeCurrentSnapshot(client) {
     if (!currentSnapshot) return;
-    const body = client.demo ? demoWire : normalWire;
+    const body = client.shareSafe ? shareSafeWire : normalWire;
     writeEvent(client, 'snapshot-replace', body, `${serverSessionId}:${currentSnapshot.revision}`);
   }
 
@@ -167,9 +171,9 @@ export function createSessionServer({
       revision,
       pollMs,
     });
-    demoSnapshot = Object.freeze(sanitizePayloadForDemo(currentSnapshot));
+    shareSafeSnapshot = Object.freeze(sanitizePayloadForDemo(currentSnapshot));
     normalWire = JSON.stringify(currentSnapshot);
-    demoWire = JSON.stringify(demoSnapshot);
+    shareSafeWire = JSON.stringify(shareSafeSnapshot);
     streamState = 'connected';
     lastSuccessfulAt = currentSnapshot.generatedAt;
     terminal = false;
@@ -242,8 +246,8 @@ export function createSessionServer({
       }
 
       if (url.pathname === '/api/snapshot') {
-        const demo = url.searchParams.get('demo') === '1';
-        const snapshot = demo ? demoSnapshot : currentSnapshot;
+        const shareSafe = shareSafeRequested(url);
+        const snapshot = shareSafe ? shareSafeSnapshot : currentSnapshot;
         if (!snapshot) {
           json(res, 503, { error: 'No complete snapshot available' });
           return;
@@ -255,7 +259,7 @@ export function createSessionServer({
       if (url.pathname === '/api/events') {
         const client = {
           res,
-          demo: url.searchParams.get('demo') === '1',
+          shareSafe: shareSafeRequested(url),
         };
         res.writeHead(200, {
           'Content-Type': 'text/event-stream; charset=utf-8',

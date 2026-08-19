@@ -1,6 +1,6 @@
 {
   "name": "codex-session-inventory",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local, read-only Codex session inventory with delegation lineage and raw-token workload analysis.",
   "private": true,
   "type": "module",
@@ -21,10 +21,12 @@
   },
   "scripts": {
     "start": "node --no-warnings server.mjs",
-    "build:demo": "node scripts/build-demo.mjs",
-    "preview:demo": "node scripts/serve-demo.mjs",
+    "build:sample": "node scripts/build-demo.mjs",
+    "preview:sample": "node scripts/serve-demo.mjs",
+    "build:demo": "npm run build:sample",
+    "preview:demo": "npm run preview:sample",
     "test": "node --no-warnings --test",
     "perf": "node --expose-gc scripts/perf.mjs",
-    "check": "node --check server.mjs && node --check lib/session-store.mjs && node --check lib/public-demo-fixture.mjs && node --check public/core.mjs && node --check public/app.js && node --check scripts/build-demo.mjs && node --check scripts/serve-demo.mjs && npm test && npm run perf && npm run build:demo"
+    "check": "node --check server.mjs && node --check lib/session-store.mjs && node --check lib/public-demo-fixture.mjs && node --check public/core.mjs && node --check public/mode.mjs && node --check public/app.js && node --check scripts/build-demo.mjs && node --check scripts/serve-demo.mjs && npm test && npm run perf && npm run build:sample"
   }
 }

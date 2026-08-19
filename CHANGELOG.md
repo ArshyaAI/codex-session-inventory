@@ -2,6 +2,26 @@
 
 All notable changes to Codex Session Inventory are documented here.
 
+## 0.2.0 — 2026-08-19
+
+### Product clarity
+
+- Replaced the ambiguous public/local demo language with three explicit states: Sample workspace, Local workspace, and Share-safe view.
+- Added a persistent mode card that states which data source is visible and whether identifiers are sanitized.
+- Added a direct local-install action to the hosted Sample workspace and removed its irrelevant privacy toggle.
+
+### Compatibility and privacy
+
+- Made `?share=1` the canonical Share-safe URL while preserving `?demo=1` as a one-release compatibility alias.
+- Applied the canonical Share-safe route to both initial HTTP snapshots and live SSE replacements.
+- Expanded the automated suite from 31 to 37 tests with mode-contract and HTTP/SSE alias coverage proving that public sample data and local sanitization remain distinct.
+- Disabled session-ID and resume actions in Share-safe view because sanitized IDs cannot produce valid Codex resume commands.
+
+### Release behavior
+
+- Renamed primary build and preview commands to `build:sample` and `preview:sample`; the v0.1 command names remain compatibility aliases.
+- Kept the operational default unchanged: local installs remain loopback-only, read-only, and unsanitized until Share-safe view is explicitly selected.
+
 ## 0.1.0 — 2026-08-18
 
 ### Product
@@ -16,7 +36,7 @@ All notable changes to Codex Session Inventory are documented here.
 
 - Bound the operational server to loopback and opened SQLite read-only with `query_only` enabled.
 - Excluded JSONL conversation bodies from the data path.
-- Added server-side Demo-safe sanitization for IDs, labels, nicknames, paths, and custom role/source names.
+- Added server-side sanitization for IDs, labels, nicknames, paths, and custom role/source names.
 - Disabled resume and session-ID actions in the hosted synthetic demo.
 - Added strict schema validation and fail-closed behavior.
 

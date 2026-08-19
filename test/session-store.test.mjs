@@ -351,6 +351,41 @@ test('HTTP snapshot and every SSE subscription begin with one complete replaceme
   assert.equal(event.data.threads[0].id, 'root');
 });
 
+test('share-safe HTTP and SSE routes sanitize before serialization while preserving the legacy alias', async (t) => {
+  const { path, writer } = fixture(t);
+  insertThread(writer, {
+    id: 'private-root-id',
+    title: 'Private customer title',
+    cwd: '/Users/private/customer',
+    tokens: 42,
+  });
+  const app = createSessionServer({
+    dbPath: path,
+    port: 0,
+    pollMs: 60_000,
+    serverSessionId: 'share-safe-test',
+  });
+  await app.start();
+  t.after(() => app.close());
+
+  const shareSafe = await (await fetch(await appUrl(app, '/api/snapshot?share=1'))).json();
+  assert.equal(shareSafe.demo, true);
+  assert.notEqual(shareSafe.threads[0].id, 'private-root-id');
+  assert.notEqual(shareSafe.threads[0].label, 'Private customer title');
+  assert.notEqual(shareSafe.threads[0].cwd, '/Users/private/customer');
+
+  const legacy = await (await fetch(await appUrl(app, '/api/snapshot?demo=1'))).json();
+  assert.deepEqual(legacy.threads, shareSafe.threads);
+
+  const controller = new AbortController();
+  const eventResponse = await fetch(await appUrl(app, '/api/events?share=1'), {
+    signal: controller.signal,
+  });
+  const event = await readSseEvent(eventResponse, 'snapshot-replace', controller);
+  controller.abort();
+  assert.deepEqual(event.data.threads, shareSafe.threads);
+});
+
 test('runtime read failure retains the last snapshot and reconnects by full replacement', async (t) => {
   let opens = 0;
   const stores = [

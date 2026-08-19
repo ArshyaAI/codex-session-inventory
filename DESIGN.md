@@ -60,7 +60,7 @@ Dense, industrial, evidence-first, and mono. No decorative dashboards, gradients
 | Lime | `#A8E63A` | healthy/local/current selection |
 | Amber | `#F5AD3D` | reconnecting/partial evidence |
 | Red | `#FF727A` | terminal failure |
-| Blue | `#6BBDF7` | demo and informational state |
+| Blue | `#6BBDF7` | sample and informational state |
 | Focus | `#D7FF83` | keyboard focus |
 
 The only bar encoding is a native `<progress>` element with an adjacent rounded percentage. The percentage text is authoritative; the progress element is hidden from assistive technology to avoid duplicate values.
@@ -86,7 +86,7 @@ The only bar encoding is a native `<progress>` element with an adjacent rounded 
 
 ## Privacy contract
 
-Normal mode is private local evidence and may expose local metadata. Demo-safe mode sanitizes on the server before serialization:
+Local workspace is private local evidence and may expose local metadata. Share-safe view sanitizes on the server before serialization:
 
 - stable synthetic IDs preserve graph identity without exposing real IDs;
 - labels, nicknames, agent paths, and cwd values are replaced;
@@ -94,8 +94,11 @@ Normal mode is private local evidence and may expose local metadata. Demo-safe m
 - models, reasoning levels, standard roles, timestamps, state, hierarchy, and raw-token totals remain useful;
 - JSONL bodies are never opened;
 - search values and selected IDs are never written to the URL.
+- session-ID and resume actions are disabled because sanitized IDs are not valid Codex identifiers.
 
-Any new field must be treated as private by default until a demo-sanitization test proves the intended representation.
+Any new field must be treated as private by default until a share-safe sanitization test proves the intended representation.
+
+The hosted Sample workspace is a separate deployment state, not a privacy toggle. It loads a deterministic synthetic fixture, exposes no local-data endpoint, disables ID/resume actions, and always states that it cannot access the visitor's computer.
 
 ## Runtime contract
 

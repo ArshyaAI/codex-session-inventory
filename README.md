@@ -2,13 +2,19 @@
 
 **Find local Codex sessions. Inspect their delegation trees. Explain raw token workload.**
 
-[Try the synthetic live demo](https://codex-session-inventory.vercel.app) · [Read the design contract](DESIGN.md) · [Security model](SECURITY.md)
+[Explore the sample workspace](https://codex-session-inventory.vercel.app) · [Read the design contract](DESIGN.md) · [Security model](SECURITY.md)
 
 ![Codex Session Inventory showing a synthetic 1,080-descendant tree](docs/dashboard-overview.png)
 
 Codex already records useful session metadata in `~/.codex/state_5.sqlite`. This tool turns that local state into a fast, read-only inventory of roots, subagents, models, reasoning levels, and raw-token concentration.
 
-It was built after one real recorded tree reached **1,080 linked descendants**. The hosted demo reproduces that scale with a fully synthetic fixture: 700 contexts, 1,780 records, and a verified 95-thread 80% frontier. It cannot access your machine or your Codex history.
+It was built after one real recorded tree reached **1,080 linked descendants**. The hosted sample reproduces that scale with a fully synthetic fixture: 700 contexts, 1,780 records, and a verified 95-thread 80% frontier. It cannot access your machine or your Codex history.
+
+| View | Data | Purpose |
+|---|---|---|
+| **Sample workspace** | Synthetic fixture only | Safely explore the product on the hosted site |
+| **Local workspace** | Read-only metadata from your Mac | Inspect your own recorded Codex sessions |
+| **Share-safe view** | Server-sanitized local metadata | Share a screen or export without private identifiers |
 
 ## Run locally
 
@@ -24,7 +30,7 @@ Open <http://127.0.0.1:4317>. Use another port with `npm start -- --port 4320`.
 
 On macOS, `./bin/codex-dashboard` starts the server when needed and opens it. You can optionally add your own shell alias to that script.
 
-For screen sharing, open <http://127.0.0.1:4317/?demo=1> or select **Demo-safe mode**. Sanitization happens on the server before browser serialization. It replaces IDs, labels, nicknames, agent paths, working directories, and custom role/source names while preserving hierarchy, timestamps, raw-token totals, models, reasoning levels, and standard roles.
+Local installs open in **Local workspace** by default and never upload metadata. For screen sharing, open <http://127.0.0.1:4317/?share=1> or select **Open share-safe view**. Sanitization happens on the server before browser serialization. It replaces IDs, labels, nicknames, agent paths, working directories, and custom role/source names while preserving hierarchy, timestamps, raw-token totals, models, reasoning levels, and standard roles. The v0.1 `?demo=1` URL remains a compatibility alias and is immediately canonicalized to `?share=1`.
 
 ## What it does
 
@@ -34,7 +40,7 @@ For screen sharing, open <http://127.0.0.1:4317/?demo=1> or select **Demo-safe m
 - Shows the selected lineage path and a five-branch Lineage Lens with selected-path pinning.
 - Calculates a true dynamic 80% Pareto frontier and reconciles every group to the whole tree.
 - Mounts at most 100 context rows per page for large histories.
-- Copies `codex resume <ID>` locally; it never executes the command.
+- Copies `codex resume <ID>` only in Local workspace; it never executes the command. Sanitized and hosted views disable the action because their IDs are not resumable.
 - Copies a compact Markdown inventory and downloads a record-level CSV.
 - Retains the last complete compatible snapshot during temporary read failure and replaces it atomically after reconnection.
 
@@ -47,8 +53,8 @@ This is deliberately not a process monitor, cost dashboard, quota meter, recover
 - Database recency is not runtime liveness.
 - `archived` is recorded state, not process state.
 - `tokens_used` includes cached input. It is workload—not credits, spend, billing, or quota.
-- Markdown omits IDs. Normal-mode CSV includes local IDs and metadata; switch to Demo-safe mode before sharing it.
-- The public demo is synthetic and disables resume/ID actions.
+- Markdown omits IDs. Local-workspace CSV includes local IDs and metadata; switch to Share-safe view before sharing it.
+- The hosted sample is synthetic and disables resume/ID actions.
 
 ## Security model
 
@@ -76,12 +82,12 @@ The adapter currently targets the verified Codex `0.147.x` `threads` and `thread
 npm run check
 ```
 
-The gate includes syntax, graph semantics, privacy, SQLite schema, HTTP/SSE replacement and reconnect tests, a deterministic 10,000-record performance budget, and the static public-demo build. Current suite: **31 tests**.
+The gate includes syntax, graph semantics, privacy, view-mode routing, SQLite schema, HTTP/SSE replacement and reconnect tests, a deterministic 10,000-record performance budget, and the static sample-workspace build. Current suite: **37 tests**.
 
 ```bash
 npm run perf       # standalone 10k benchmark
-npm run build:demo # synthetic static site
-npm run preview:demo
+npm run build:sample # synthetic static site
+npm run preview:sample
 ```
 
 ## Troubleshooting

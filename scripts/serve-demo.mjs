@@ -10,7 +10,9 @@ const allowed = new Set([
   'index.html',
   'app.js',
   'core.mjs',
+  'mode.mjs',
   'styles.css',
+  'sample-snapshot.json',
   'demo-snapshot.json',
   'robots.txt',
   'og.png',
@@ -47,7 +49,7 @@ const server = createServer((request, response) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`Public demo preview: http://${host}:${port}`);
+  console.log(`Public sample preview: http://${host}:${port}`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
